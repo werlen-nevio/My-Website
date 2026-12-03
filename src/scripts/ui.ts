@@ -133,3 +133,27 @@ export function initProgress() {
         if (label) label.textContent = (label.dataset.template ?? '{n} %').replace('{n}', String(pct));
     });
 }
+
+/** Remembers which game the rank ladder is shown for. */
+export function initRankSwitch() {
+    const key = 'nevio:rank-game';
+    const inputs = qsa<HTMLInputElement>('[data-rank-game]');
+    if (!inputs.length) return;
+    let saved: string | null = null;
+    try {
+        saved = localStorage.getItem(key);
+    } catch {
+        /* storage blocked */
+    }
+    const match = inputs.find((i) => i.value === saved);
+    if (match) match.checked = true;
+    inputs.forEach((input) =>
+        input.addEventListener('change', () => {
+            try {
+                localStorage.setItem(key, input.value);
+            } catch {
+                /* storage blocked */
+            }
+        }),
+    );
+}

@@ -91,6 +91,14 @@ const de = {
     'education.inProgress': 'Laufend',
     'education.progress': '{n} % absolviert',
 
+    'rank.title': 'Rang',
+    'rank.statement': 'Mein Werdegang, gelesen als Ranked-Ladder.',
+    'rank.game': 'Spiel wählen',
+    'rank.current': 'Aktueller Rang',
+    'rank.next': 'Nächster Rang',
+    'rank.here': 'Ich bin hier',
+    'rank.note': 'Die Rangnamen gehören zu den jeweiligen Spielen, die Abzeichen sind selbst gezeichnet.',
+
     'contact.title': 'Lass uns etwas bauen.',
     'contact.text': 'Ein Projekt, eine Idee oder eine Frage? Schreib mir, ich freue mich auf deine Nachricht.',
     'contact.write': 'E-Mail schreiben',
@@ -233,6 +241,14 @@ const en: Record<UiKey, string> = {
     'education.period': 'Period',
     'education.inProgress': 'In progress',
     'education.progress': '{n} % completed',
+
+    'rank.title': 'Rank',
+    'rank.statement': 'My education, read as a ranked ladder.',
+    'rank.game': 'Choose a game',
+    'rank.current': 'Current rank',
+    'rank.next': 'Next rank',
+    'rank.here': 'I’m here',
+    'rank.note': 'Rank names belong to their respective games; the badges are my own drawings.',
 
     'contact.title': 'Let’s build something.',
     'contact.text': 'A project, an idea or a question? Write to me. I look forward to hearing from you.',

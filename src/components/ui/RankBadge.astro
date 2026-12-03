@@ -1,0 +1,101 @@
+---
+import type { BadgeShape } from '../../data/rank';
+
+/**
+ * Self-drawn rank emblem. Not a copy of any game's icon: one geometric
+ * frame per game (blade, hexagon, crest) that gets more ornate with the
+ * level, from a dashed outline (0) to winged and crowned (9).
+ */
+interface Props {
+    shape: BadgeShape;
+    /** 0 = unranked … 9 = top rank. */
+    level: number;
+    color: [string, string];
+    size?: number;
+    /** Unique per instance, used for the gradient ids. */
+    uid: string;
+}
+
+const { shape, level, color, size = 64, uid } = Astro.props;
+const [light, dark] = color;
+const fill = `url(#rb-f-${uid})`;
+const shine = `url(#rb-s-${uid})`;
+
+const frames: Record<BadgeShape, string> = {
+    blade: 'M32 4 L54 26 L32 60 L10 26 Z',
+    hex: 'M32 4 L55 17 L55 47 L32 60 L9 47 L9 17 Z',
+    crest: 'M32 4 L53 11 V30 C53 44 44 53 32 60 C20 53 11 44 11 30 V11 Z',
+};
+const inner: Record<BadgeShape, string> = {
+    blade: 'M32 11 L47 26 L32 50 L17 26 Z',
+    hex: 'M32 11 L49 20.5 L49 43.5 L32 53 L15 43.5 L15 20.5 Z',
+    crest: 'M32 11 L47 16 V30 C47 41 40 48 32 53 C24 48 17 41 17 30 V16 Z',
+};
+
+// Levels 1–3: one to three chevrons. From 4 on a gem sits on top and the
+// chevrons count up again; wings from 7, larger wings from 8, a crown at 9.
+const chevrons = level === 0 ? 0 : level <= 3 ? level : 1 + ((level - 4) % 3);
+const gem = level >= 4;
+const chevronTop = gem ? 31 : 22 + (3 - chevrons) * 3;
+const chevronRows = Array.from({ length: chevrons }, (_, i) => chevronTop + i * 5.5);
+const wings = level >= 7;
+const bigWings = level >= 8;
+const crown = level >= 9;
+---
+
+<svg
+    class="rank-badge"
+    width={size}
+    height={size}
+    viewBox="-8 -8 80 80"
+    aria-hidden="true"
+    focusable="false"
+>
+    <defs>
+        <linearGradient id={`rb-f-${uid}`} x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0" stop-color={light} />
+            <stop offset="1" stop-color={dark} />
+        </linearGradient>
+        <linearGradient id={`rb-s-${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.55" />
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0" />
+        </linearGradient>
+    </defs>
+
+    {
+        level === 0 ? (
+            <g fill="none" stroke={dark} stroke-width="2.5" stroke-linejoin="round">
+                <path d={frames[shape]} stroke-dasharray="5 4" />
+                <path d="M27 26 C27 20 37 20 37 26 C37 30 32 30 32 35" stroke-linecap="round" />
+                <circle cx="32" cy="41" r="0.8" fill={dark} />
+            </g>
+        ) : (
+            <g stroke-linejoin="round">
+                {wings && (
+                    <g fill={fill} stroke={dark} stroke-width="1.2">
+                        <path d={bigWings ? 'M10 22 L-6 12 L0 26 L-7 34 L2 36 L-3 46 L12 40 Z' : 'M10 24 L-3 18 L1 30 L-3 40 L11 36 Z'} />
+                        <path d={bigWings ? 'M54 22 L70 12 L64 26 L71 34 L62 36 L67 46 L52 40 Z' : 'M54 24 L67 18 L63 30 L67 40 L53 36 Z'} />
+                    </g>
+                )}
+                {crown && (
+                    <path d="M20 4 L22 -6 L27 0 L32 -7 L37 0 L42 -6 L44 4 Z" fill={fill} stroke={dark} stroke-width="1.2" />
+                )}
+                <path d={frames[shape]} fill={fill} stroke={dark} stroke-width="1.5" />
+                <path d={inner[shape]} fill="rgba(7,11,28,0.22)" stroke="rgba(255,255,255,0.45)" stroke-width="1" />
+                {gem && <path d="M32 15 L38 21.5 L32 28 L26 21.5 Z" fill="#fff" fill-opacity="0.9" stroke={dark} stroke-width="1" />}
+                <g fill="none" stroke="#fff" stroke-opacity="0.92" stroke-width="3.2" stroke-linecap="round">
+                    {chevronRows.map((y) => <path d={`M24 ${y} L32 ${y + 5} L40 ${y}`} />)}
+                </g>
+                <path d={frames[shape]} fill={shine} />
+            </g>
+        )
+    }
+</svg>
+
+<style>
+    .rank-badge {
+        display: block;
+        overflow: visible;
+        flex: none;
+    }
+</style>

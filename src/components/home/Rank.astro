@@ -1,0 +1,538 @@
+---
+import RankBadge from '../ui/RankBadge.astro';
+import { useT, l, nowMonth, type Lang } from '../../i18n';
+import { education } from '../../data/education';
+import { rankStages, rankGames, defaultGame } from '../../data/rank';
+
+/**
+ * The education path as a ranked ladder, with a switch between games.
+ * All games are rendered; CSS shows the one whose radio is checked, so the
+ * switch works without JavaScript (ui.ts only remembers the choice).
+ */
+interface Props {
+    lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useT(lang);
+const now = nowMonth();
+
+type State = 'done' | 'progress' | 'locked';
+const stages = rankStages.map((stage) => {
+    const edu = stage.educationId ? education.find((e) => e.id === stage.educationId) : undefined;
+    let state: State = 'locked';
+    if (stage.done) state = 'done';
+    else if (edu && edu.end < now) state = 'done';
+    else if (edu && edu.start <= now) state = 'progress';
+    return { ...stage, edu, state };
+});
+
+const currentIndex = stages.reduce((acc, s, i) => (s.state === 'done' ? i : acc), 0);
+const current = stages[currentIndex];
+const next = stages[currentIndex + 1];
+const nextProgress = next?.state === 'progress' && next.edu ? next.edu : undefined;
+const pct = (() => {
+    if (!nextProgress) return 0;
+    const [sy, sm] = nextProgress.start.split('-').map(Number);
+    const [ey, em] = nextProgress.end.split('-').map(Number);
+    const [ny, nm] = now.split('-').map(Number);
+    const total = (ey - sy) * 12 + (em - sm) + 1;
+    const done = (ny - sy) * 12 + (nm - sm);
+    return Math.round(Math.max(0, Math.min(1, done / total)) * 100);
+})();
+
+// Show only the selected game: generated per game so new games need no CSS.
+const switchCss = rankGames
+    .map(
+        (g) =>
+            `.rank:has(input[name="rank-game"][value="${g.id}"]:checked) [data-g]:not([data-g="${g.id}"]){display:none}`,
+    )
+    .join('');
+const stageLabel = (s: (typeof stages)[number]) => l(s.title, lang) + (s.detail ? ` (${l(s.detail, lang)})` : '');
+---
+
+<section class="section theme-light rank" id="rank" aria-labelledby="rank-title" data-build-section data-rank>
+    <Fragment set:html={`<style>${switchCss}</style>`} />
+    <div class="container">
+        <div class="shead">
+            <h2 class="label" id="rank-title" data-build="draw" data-build-label="Layout">{t('rank.title')}</h2>
+            <div>
+                <p class="statement" data-build="type" data-build-label="Text">{t('rank.statement')}</p>
+
+                <fieldset class="rank__switch" data-build="draw" data-build-label="UI">
+                    <legend class="sr-only">{t('rank.game')}</legend>
+                    {
+                        rankGames.map((g) => (
+                            <label class="rank__opt">
+                                <input type="radio" name="rank-game" value={g.id} checked={g.id === defaultGame} data-rank-game />
+                                <span>
+                                    <span class="rank__opt-long">{g.name}</span>
+                                    <span class="rank__opt-short" aria-hidden="true">
+                                        {g.short}
+                                    </span>
+                                </span>
+                            </label>
+                        ))
+                    }
+                </fieldset>
+            </div>
+        </div>
+
+        <div class="rank__now" data-build="draw" data-build-label="UI">
+            <div class="rank__now-main">
+                <div class="rank__now-badge">
+                    {
+                        rankGames.map((g) => (
+                            <span data-g={g.id}>
+                                <RankBadge shape={g.shape} level={currentIndex} color={g.tiers[currentIndex].color} size={132} uid={`now-${g.id}`} />
+                            </span>
+                        ))
+                    }
+                </div>
+                <div>
+                    <p class="rank__kicker">{t('rank.current')}</p>
+                    <p class="rank__tier">
+                        {rankGames.map((g) => <span data-g={g.id}>{g.tiers[currentIndex].name}</span>)}
+                    </p>
+                    <p class="rank__stage">{stageLabel(current)}</p>
+                </div>
+            </div>
+
+            {
+                next && (
+                    <div class="rank__next">
+                        <p class="rank__kicker">{t('rank.next')}</p>
+                        <div class="rank__next-row">
+                            {rankGames.map((g) => (
+                                <span data-g={g.id} class="rank__next-badge">
+                                    <RankBadge shape={g.shape} level={currentIndex + 1} color={g.tiers[currentIndex + 1].color} size={52} uid={`next-${g.id}`} />
+                                </span>
+                            ))}
+                            <div>
+                                <p class="rank__next-tier">
+                                    {rankGames.map((g) => <span data-g={g.id}>{g.tiers[currentIndex + 1].name}</span>)}
+                                </p>
+                                <p class="rank__next-stage">{stageLabel(next)}</p>
+                            </div>
+                        </div>
+                        {nextProgress && (
+                            <div class="rank__progress" data-progress data-start={nextProgress.start} data-end={nextProgress.end}>
+                                <span class="rank__bar" aria-hidden="true">
+                                    <i style={`--p:${pct / 100}`} data-progress-bar />
+                                </span>
+                                <span class="rank__pct" data-progress-label data-template={t('education.progress')}>
+                                    {t('education.progress', { n: pct })}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                )
+            }
+        </div>
+
+        <ol class="ladder" role="list" style={`--done:${currentIndex}`}>
+            {
+                stages.map((s, i) => (
+                    <li
+                        class:list={[
+                            'ladder__step',
+                            `is-${s.state}`,
+                            { 'is-current': i === currentIndex },
+                        ]}
+                        aria-current={i === currentIndex ? 'step' : undefined}
+                        data-build="draw"
+                        data-build-label="UI"
+                    >
+                        <div class="ladder__badge">
+                            {rankGames.map((g) => (
+                                <span data-g={g.id}>
+                                    <RankBadge shape={g.shape} level={i} color={g.tiers[i].color} size={60} uid={`l-${g.id}-${i}`} />
+                                </span>
+                            ))}
+                        </div>
+                        <div class="ladder__text">
+                            <p class="ladder__tier">
+                                {rankGames.map((g) => (
+                                    <span data-g={g.id}>{g.tiers[i].name}</span>
+                                ))}
+                            </p>
+                            <p class="ladder__stage">{l(s.title, lang)}</p>
+                            {s.detail && <p class="ladder__detail">{l(s.detail, lang)}</p>}
+                            {i === 0 && (
+                                <p class="ladder__detail">
+                                    {rankGames.map((g) => (
+                                        <span data-g={g.id}>{`< Level ${g.unlockLevel}`}</span>
+                                    ))}
+                                </p>
+                            )}
+                            {i === currentIndex && <p class="ladder__flag">{t('rank.here')}</p>}
+                            {s.state === 'progress' && <p class="ladder__flag ladder__flag--soft">{t('education.inProgress')}</p>}
+                        </div>
+                    </li>
+                ))
+            }
+        </ol>
+
+        <p class="rank__note">{t('rank.note')}</p>
+    </div>
+</section>
+
+<style>
+    .rank {
+        padding-top: calc(var(--section-y) * 0.5);
+        background:
+            radial-gradient(45% 35% at 100% 20%, rgba(50, 67, 245, 0.06), transparent 70%),
+            var(--bg);
+    }
+
+    /* ---- Game switch --------------------------------------------------- */
+    .rank__switch {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin: var(--s-6) 0 0;
+        padding: 4px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-full);
+        background: var(--surface);
+        box-shadow: var(--shadow-1);
+    }
+
+    .rank__opt {
+        position: relative;
+        cursor: pointer;
+    }
+
+    .rank__opt input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .rank__opt > span {
+        display: block;
+        padding: 0.5rem 1rem;
+        border-radius: var(--r-full);
+        font-size: var(--fs-sm);
+        font-weight: 540;
+        color: var(--text-2);
+        transition:
+            background-color var(--dur-2) var(--ease-soft),
+            color var(--dur-2) var(--ease-soft);
+    }
+
+    .rank__opt:hover > span {
+        color: var(--text);
+    }
+
+    .rank__opt input:checked + span {
+        background: var(--invert-bg);
+        color: var(--invert-text);
+    }
+
+    .rank__opt input:focus-visible + span {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+
+    .rank__opt-short {
+        display: none;
+    }
+
+    /* ---- Current rank card -------------------------------------------- */
+    .rank__now {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: var(--s-6);
+        align-items: center;
+        margin-top: clamp(3rem, 6vw, 5rem);
+        padding: clamp(1.5rem, 3vw, 2.5rem);
+        border: 1px solid var(--line);
+        border-radius: var(--r-xl);
+        background: var(--surface);
+        box-shadow: var(--shadow-2);
+    }
+
+    .rank__now-main {
+        display: flex;
+        align-items: center;
+        gap: clamp(1.25rem, 3vw, 2.5rem);
+    }
+
+    .rank__now-badge {
+        filter: drop-shadow(0 18px 24px rgba(10, 15, 36, 0.18));
+    }
+
+    .rank__kicker {
+        font-size: var(--fs-xs);
+        font-weight: 560;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-3);
+    }
+
+    .rank__tier {
+        margin-top: var(--s-1);
+        font-size: var(--fs-xl);
+        font-weight: 620;
+        line-height: var(--lh-tight);
+        letter-spacing: var(--tracking-display);
+    }
+
+    .rank__stage {
+        margin-top: var(--s-2);
+        color: var(--text-2);
+    }
+
+    .rank__next {
+        padding-left: var(--s-6);
+        border-left: 1px solid var(--line);
+    }
+
+    .rank__next-row {
+        display: flex;
+        align-items: center;
+        gap: var(--s-4);
+        margin-top: var(--s-3);
+    }
+
+    .rank__next-badge {
+        opacity: 0.85;
+    }
+
+    .rank__next-tier {
+        font-size: var(--fs-md);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+
+    .rank__next-stage {
+        font-size: var(--fs-sm);
+        color: var(--text-2);
+    }
+
+    .rank__progress {
+        display: grid;
+        gap: var(--s-2);
+        margin-top: var(--s-4);
+    }
+
+    .rank__bar {
+        position: relative;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--line);
+        overflow: hidden;
+    }
+
+    .rank__bar i {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--cobalt-500), var(--cobalt-300));
+        transform: scaleX(var(--p, 0));
+        transform-origin: left;
+        transition: transform 1.4s var(--ease-out);
+    }
+
+    .rank__pct {
+        font-size: var(--fs-xs);
+        color: var(--text-3);
+    }
+
+    /* ---- Ladder ---------------------------------------------------------- */
+    .ladder {
+        --cols: 10;
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+        /* no column gap: the track below assumes equal-width columns */
+        gap: var(--s-6) 0;
+        margin-top: clamp(3rem, 6vw, 4.5rem);
+    }
+
+    /* the track behind the badges, filled up to the current rank */
+    .ladder::before,
+    .ladder::after {
+        content: '';
+        position: absolute;
+        top: 30px;
+        left: calc(100% / var(--cols) / 2);
+        height: 2px;
+        border-radius: 2px;
+    }
+
+    .ladder::before {
+        right: calc(100% / var(--cols) / 2);
+        background: var(--line-strong);
+    }
+
+    .ladder::after {
+        width: calc((100% - 100% / var(--cols)) * var(--done) / (var(--cols) - 1));
+        background: linear-gradient(90deg, var(--cobalt-300), var(--cobalt-500));
+    }
+
+    .ladder__step {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        justify-items: center;
+        align-content: start;
+        gap: var(--s-3);
+        padding-inline: var(--s-2);
+        text-align: center;
+    }
+
+    .ladder__badge {
+        display: grid;
+        place-items: center;
+        width: 60px;
+        height: 60px;
+        transition: transform var(--dur-2) var(--ease-out);
+    }
+
+    .ladder__step:hover .ladder__badge {
+        transform: translateY(-4px) scale(1.06);
+    }
+
+    .ladder__step.is-locked .ladder__badge {
+        filter: grayscale(1);
+        opacity: 0.4;
+    }
+
+    .ladder__step.is-progress .ladder__badge {
+        filter: grayscale(0.6);
+        opacity: 0.75;
+    }
+
+    .ladder__step.is-current .ladder__badge {
+        transform: scale(1.18);
+        filter: drop-shadow(0 8px 14px rgba(50, 67, 245, 0.35));
+    }
+
+    .ladder__tier {
+        font-size: var(--fs-sm);
+        font-weight: 620;
+        letter-spacing: -0.01em;
+        line-height: 1.2;
+    }
+
+    .ladder__stage {
+        font-size: var(--fs-xs);
+        font-weight: 540;
+        color: var(--text-2);
+        line-height: 1.3;
+        text-wrap: balance;
+    }
+
+    .ladder__detail {
+        margin-top: calc(var(--s-2) * -1);
+        font-size: var(--fs-xs);
+        color: var(--text-3);
+        line-height: 1.3;
+        text-wrap: balance;
+    }
+
+    .ladder__text {
+        display: grid;
+        gap: var(--s-2);
+    }
+
+    .ladder__step.is-locked .ladder__tier {
+        color: var(--text-3);
+    }
+
+    .ladder__flag {
+        justify-self: center;
+        margin-top: var(--s-1);
+        padding: 0.2rem 0.6rem;
+        border-radius: var(--r-full);
+        background: var(--accent);
+        color: var(--white);
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .ladder__flag--soft {
+        background: var(--accent-wash);
+        color: var(--accent);
+    }
+
+    .rank__note {
+        margin-top: clamp(3rem, 6vw, 4.5rem);
+        font-size: var(--fs-xs);
+        color: var(--text-3);
+    }
+
+    @media (max-width: 1099px) {
+        .ladder {
+            --cols: 5;
+        }
+
+        .ladder::before,
+        .ladder::after {
+            display: none;
+        }
+    }
+
+    @media (max-width: 899px) {
+        .rank__now {
+            grid-template-columns: 1fr;
+        }
+
+        .rank__next {
+            padding: var(--s-5) 0 0;
+            border-left: 0;
+            border-top: 1px solid var(--line);
+        }
+    }
+
+    @media (max-width: 599px) {
+        .rank__opt-long {
+            display: none;
+        }
+
+        .rank__opt-short {
+            display: inline;
+        }
+
+        .rank__now-main :global(.rank-badge) {
+            width: 92px;
+            height: 92px;
+        }
+
+        .ladder {
+            grid-template-columns: 1fr;
+            gap: 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .ladder__step {
+            grid-template-columns: 60px 1fr;
+            justify-items: start;
+            align-items: center;
+            gap: var(--s-4);
+            padding: var(--s-4) 0;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+        }
+
+        .ladder__step.is-current .ladder__badge {
+            transform: scale(1.08);
+        }
+
+        .ladder__text {
+            gap: var(--s-1);
+        }
+
+        .ladder__detail {
+            margin-top: 0;
+        }
+
+        .ladder__flag {
+            justify-self: start;
+        }
+    }
+</style>

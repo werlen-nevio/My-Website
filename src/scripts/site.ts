@@ -9,7 +9,7 @@ import { initNav } from './nav';
 import { initReveals } from './reveal';
 import { initPointer } from './pointer';
 import { initSectionBuilds, buildPageIntro } from './build/sections';
-import { initMediaFallback, initClock, initCopy, initLanguage, initProgress } from './ui';
+import { initMediaFallback, initClock, initCopy, initLanguage, initProgress, initRankSwitch } from './ui';
 import { Topography } from './topo/Topography';
 
 initScroll();
@@ -20,6 +20,7 @@ initClock();
 initCopy();
 initLanguage();
 initProgress();
+initRankSwitch();
 initReveals();
 initSectionBuilds();
 

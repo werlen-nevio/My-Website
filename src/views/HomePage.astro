@@ -4,6 +4,7 @@ import Hero from '../components/home/Hero.astro';
 import About from '../components/home/About.astro';
 import Projects from '../components/home/Projects.astro';
 import Career from '../components/home/Career.astro';
+import Rank from '../components/home/Rank.astro';
 import Contact from '../components/home/Contact.astro';
 import { useT, l, localizePath, type Lang } from '../i18n';
 import { profile } from '../data/profile';
@@ -59,6 +60,7 @@ const jsonLd = {
     <Projects lang={lang} />
     <About lang={lang} />
     <Career lang={lang} />
+    <Rank lang={lang} />
     <Contact lang={lang} />
 
     <script>
